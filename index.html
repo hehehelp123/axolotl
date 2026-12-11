@@ -59,6 +59,16 @@
   progress { width: 100%; height: 14px; }
   .hidden { display: none !important; }
   .stars img { height: 14px; margin: 0 1px; }
+  h1 #title { cursor: pointer; }
+  h1 #title:after { content: " ✏️"; font-size: 14px; opacity: .6; }
+  .rename { display: flex; gap: 6px; margin: -4px 0 12px; }
+  .rename input { flex: 1; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 10px; }
+  h2 { font-size: 16px; margin: 20px 0 8px; color: var(--muted); font-weight: 600; }
+  .mates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .mate { background: var(--cell); border: 1px solid var(--edge); border-radius: 10px; padding: 6px 2px; text-align: center; }
+  .mate img { height: 30px; max-width: 90%; image-rendering: pixelated; display: block; margin: 0 auto 4px; object-fit: contain; }
+  .mate button { font-size: 12px; padding: 4px 6px; width: 92%; }
+  .mate button.sure { background: #7a2630; border-color: var(--red); }
 </style>
 </head>
 <body>
@@ -72,6 +82,7 @@
   </section>
 
   <section id="app" class="hidden">
+    <div class="rename hidden" id="rename"><input id="nameIn" maxlength="15" placeholder="Кличка"><button id="nameOk">Сохранить</button></div>
     <div class="screen"><canvas id="cv" width="240" height="160"></canvas><span class="age" id="age"></span></div>
     <div class="stats" id="stats"></div>
     <div class="acts">
@@ -82,6 +93,8 @@
       <button data-cmd="lights" id="lightsBtn"><b>🌙</b>Свет</button>
     </div>
 
+    <p class="note" id="playNote">Мяч на самом аксолотле запускает игру: 20 секунд лопайте золотые пузыри, за каждый монетка (раз в полторы минуты).</p>
+
     <div class="tabs">
       <button data-tab="0" class="on">Рыбки</button>
       <button data-tab="1">Редкие</button>
@@ -89,6 +102,9 @@
     </div>
     <div class="grid" id="shop"></div>
     <p class="note" id="shopNote"></p>
+
+    <h2 id="matesTitle">Соседи</h2>
+    <div class="mates" id="mates"></div>
 
     <details id="upd">
       <summary>Обновление прошивки</summary>
@@ -161,6 +177,7 @@ async function connect() {
     onState(await ch.state.readValue());
     $("start").classList.add("hidden"); $("app").classList.remove("hidden");
     $("dot").classList.add("on"); $("coins").classList.remove("hidden");
+    await op(() => ch.cmd.writeValueWithResponse(new TextEncoder().encode("time:" + Math.floor(Date.now() / 1000))));
     await probeChunk();
     live();
   } catch (e) {
@@ -193,15 +210,43 @@ function waitQ(q0, ms = 4000) {
 
 function render() {
   $("coins").textContent = "🪙 " + st.c;
-  $("title").textContent = st.ph === 0 ? "Икринка" : "Аксолотль";
+  $("title").textContent = st.ph === 0 ? "Икринка" : st.nm.trim() || "Аксолотль";
   $("age").textContent = st.ph === 0 ? "" : `${STAGE[st.st]}, ${st.age < 24 ? Math.floor(st.age) + " ч" : Math.floor(st.age / 24) + " дн"}`
-    + (st.lo ? `, жабры ${3 - st.lo} из 3 (отрастают, если ухаживать)` : "");
+    + (st.lo ? `, жабры ${3 - st.lo} из 3 (отрастают, если ухаживать)` : "") + (st.mg ? `, игра с пузырями: ${st.mg} с` : "");
   $("stats").innerHTML = STATS.map(([k, n, c]) =>
     `<div class="stat"><div class="lbl"><span>${n}</span><span>${st[k]}%</span></div>` +
     `<div class="bar"><i class="${st[k] <= 30 ? "low" : ""}" style="width:${st[k]}%;background:var(${c})"></i></div></div>`).join("");
   $("lightsBtn").innerHTML = st.li ? "<b>🌙</b>Ночь" : "<b>☀️</b>Утро";
   renderShop();
+  renderMates();
 }
+
+// ── соседи: можно выпустить (второе нажатие подтверждает) ──
+let sure = -1;
+function renderMates() {
+  $("matesTitle").textContent = `Соседи: ${st.fi.length} из ${MAX_FISH}`;
+  $("mates").innerHTML = st.fi.length ? st.fi.map((k, i) =>
+    `<div class="mate"><img src="${SPR.fish[k]}" alt=""><button data-free="${i}" class="${sure === i ? "sure" : ""}">${sure === i ? "Точно?" : "Выпустить"}</button></div>`).join("")
+    : `<p class="note">Пока никого. Рыбок можно купить в магазине выше.</p>`;
+}
+$("mates").onclick = e => {
+  const b = e.target.closest("button[data-free]"); if (!b) return;
+  const i = +b.dataset.free;
+  if (sure !== i) { sure = i; renderMates(); return; }
+  sure = -1; send("free:" + i);
+};
+
+// ── кличка ──
+$("title").onclick = () => {
+  if (!st || st.ph === 0) return;
+  $("rename").classList.toggle("hidden"); $("nameIn").value = st.nm.trim(); $("nameIn").focus();
+};
+$("nameOk").onclick = async () => {
+  const n = $("nameIn").value.replace(/["\\]/g, "").trim().slice(0, 15);
+  if (new TextEncoder().encode(n).length > 31) return toast("Слишком длинная кличка");
+  $("rename").classList.add("hidden");
+  await send("name:" + n);
+};
 
 // ── магазин ──
 function renderShop() {
@@ -243,6 +288,9 @@ async function send(cmd) {
   if (RES[s.r]) toast(RES[s.r]);
   else if (cmd === "feed") toast("Корм в аквариуме");
   else if (cmd === "water") toast("Вода чистая");
+  else if (cmd.startsWith("free:")) toast("Выпустили в большое плавание");
+  else if (cmd.startsWith("name:")) toast("Кличка сохранена");
+  else if (cmd === "play") toast("Поиграли! А на самом аксолотле мяч запускает игру с пузырями");
   setTimeout(shot, 600);                               // показать реакцию
 }
 
