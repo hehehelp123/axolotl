@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1b33">
+<title>Аксолотль</title>
+<style>
+  :root {
+    --bg: #0a1b33; --panel: #10294a; --cell: #16365e; --edge: #4c6e9c; --btn: #1f4775; --btn-hi: #3b6aa3;
+    --text: #e8f1ff; --muted: #8fa8c8; --num: #ffe9a0; --red: #f2494a; --ok: #6ce07a;
+    --food: #f28a3c; --water: #4fb3f2; --mood: #f58ca8; --energy: #ffd24d;
+    --r0: #8a96a8; --r1: #5ccb6b; --r2: #5aa0f2; --r3: #ffd24d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 20px; margin: 4px 0 12px; display: flex; align-items: center; gap: 10px; }
+  h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); flex: none; }
+  h1 .dot.on { background: var(--ok); }
+  h1 .coins { margin-left: auto; color: var(--num); font-variant-numeric: tabular-nums; }
+  button { font: inherit; color: var(--text); background: var(--btn); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+  button:active { background: var(--btn-hi); }
+  button:disabled { opacity: .45; }
+  button.big { width: 100%; padding: 14px; font-size: 18px; }
+  .screen { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--edge); background: #000; aspect-ratio: 3 / 2; }
+  .screen canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .screen .age { position: absolute; left: 8px; bottom: 6px; font-size: 13px; color: #fff; text-shadow: 0 1px 2px #000; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 12px 0; }
+  .stat .lbl { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+  .bar { height: 10px; border-radius: 5px; background: var(--panel); border: 1px solid var(--edge); overflow: hidden; }
+  .bar i { display: block; height: 100%; transition: width .4s; }
+  .bar i.low { background: var(--red) !important; }
+  .acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .acts button { padding: 8px 2px; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .acts b { font-size: 22px; font-weight: normal; line-height: 1.1; }
+  .tabs { display: flex; gap: 6px; margin: 18px 0 8px; }
+  .tabs button { flex: 1; }
+  .tabs button.on { background: var(--btn-hi); border-color: #6c93c7; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .item { background: var(--cell); border: 2px solid var(--edge); border-radius: 10px; padding: 8px 4px 6px; text-align: center; position: relative; }
+  .item img { height: 48px; max-width: 90%; object-fit: contain; image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+  .item .nm { font-size: 13px; min-height: 2.6em; display: flex; align-items: center; justify-content: center; }
+  .item .pr { color: var(--num); font-size: 14px; }
+  .item .pr.no { color: var(--red); }
+  .item .cnt { position: absolute; left: 6px; top: 4px; font-size: 12px; color: #fff; }
+  .item.owned .pr { color: var(--ok); }
+  .item button { width: 100%; margin-top: 4px; padding: 6px 0; font-size: 14px; }
+  .note { color: var(--muted); font-size: 13px; margin: 8px 2px; }
+  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #1f4775; border: 1px solid #6c93c7;
+           padding: 10px 16px; border-radius: 12px; max-width: 90vw; opacity: 0; transition: opacity .25s; pointer-events: none; text-align: center; }
+  .toast.on { opacity: 1; }
+  .reveal { position: fixed; inset: 0; background: #0009; display: none; align-items: center; justify-content: center; z-index: 5; }
+  .reveal.on { display: flex; }
+  .reveal div { background: var(--panel); border: 3px solid; border-radius: 16px; padding: 22px 30px; text-align: center; }
+  .reveal img { height: 96px; image-rendering: pixelated; }
+  details { margin-top: 22px; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; padding: 10px 12px; }
+  summary { cursor: pointer; color: var(--muted); }
+  progress { width: 100%; height: 14px; }
+  .hidden { display: none !important; }
+  .stars img { height: 14px; margin: 0 1px; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span class="dot" id="dot"></span><span id="title">Аксолотль</span><span class="coins hidden" id="coins"></span></h1>
+
+  <section id="start">
+    <p class="note" id="support"></p>
+    <button class="big" id="connect">Подключиться</button>
+    <p class="note">Телефон и аксолотль должны быть рядом, Bluetooth включён. В списке выберите <b>Axolotl</b>.</p>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="screen"><canvas id="cv" width="240" height="160"></canvas><span class="age" id="age"></span></div>
+    <div class="stats" id="stats"></div>
+    <div class="acts">
+      <button data-cmd="feed"><b>🍤</b>Корм</button>
+      <button data-cmd="water"><b>💧</b>Вода</button>
+      <button data-cmd="play"><b>⚽</b>Играть</button>
+      <button data-cmd="pet"><b>🤚</b>Погладить</button>
+      <button data-cmd="lights" id="lightsBtn"><b>🌙</b>Свет</button>
+    </div>
+
+    <div class="tabs">
+      <button data-tab="0" class="on">Рыбки</button>
+      <button data-tab="1">Редкие</button>
+      <button data-tab="2">Украшения</button>
+    </div>
+    <div class="grid" id="shop"></div>
+    <p class="note" id="shopNote"></p>
+
+    <details id="upd">
+      <summary>Обновление прошивки</summary>
+      <p class="note">Выберите файл <b>firmware.bin</b>. Затем на самом аксолотле появится вопрос: коснитесь его экрана, чтобы разрешить. Обновление идёт около минуты, телефон держите рядом. Если что-то пойдёт не так, останется прежняя версия.</p>
+      <input type="file" id="fw" accept=".bin">
+      <button id="fwGo" disabled>Обновить</button>
+      <progress id="fwBar" max="100" value="0" class="hidden"></progress>
+      <p class="note" id="fwMsg"></p>
+    </details>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<div class="reveal" id="reveal"><div><img id="revImg" alt=""><div id="revName"></div><div class="stars" id="revStars"></div></div></div>
+
+<script src="sprites.js"></script>
+<script>
+"use strict";
+// ── протокол (те же UUID в src/ble.cpp) ──
+const B = "-2f1e-4c3a-9e7d-5a4b3c2d1e0f";
+const U = { svc: "8b6c0001" + B, state: "8b6c0002" + B, cmd: "8b6c0003" + B, shot: "8b6c0004" + B, ota: "8b6c0005" + B };
+
+// ── каталог (как в src/game.cpp) ──
+const RARITY = ["Обычная", "Необычная", "Редкая", "Легендарная"];
+const FISH = [
+  ["Гуппи", 0, 25], ["Неон", 0, 25], ["Золотая рыбка", 1, 8], ["Скалярия", 1, 7], ["Улитка", 0, 20],
+  ["Рыба-клоун", 1, 7], ["Петушок", 2, 4], ["Иглобрюх", 2, 3], ["Морской конёк", 3, 1],
+];
+const DIRECT = [200, 300, 600, 1200], GACHA = 20, MAX_FISH = 8;
+const DECOR = [["Замок", 200], ["Сундук", 120], ["Ракушка", 30], ["Коралл", 80], ["Якорь", 60], ["Грибок", 40]];
+const SHOP = [["g", "f0", "f1", "f4", "f2", "f3"], ["f5", "f6", "f7", "f8"], ["d2", "d5", "d4", "d3", "d1", "d0"]];
+const STAGE = ["малыш", "подросток", "взрослый"];
+const STATS = [["f", "Еда", "--food"], ["w", "Вода", "--water"], ["m", "Настроение", "--mood"], ["e", "Энергия", "--energy"]];
+const RES = {
+  coins: "Не хватает монет", full: "Аквариум полон: не больше 8 соседей", owned: "Уже куплено",
+  night: "Ночь: аксолотль спит", egg: "Сначала он должен вылупиться: погладьте икринку", bad: "Устройство не поняло команду",
+};
+
+const $ = id => document.getElementById(id);
+let dev, ch = {}, st = null, tab = 0, waiters = [], shotParts = null, chunk = 509, busy = false, liveTimer = 0;
+
+// Web Bluetooth не позволяет две операции сразу: все обращения к устройству идут по очереди
+let q = Promise.resolve();
+const op = fn => (q = q.then(fn, fn));
+
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("on"), 2600); }
+
+if (!navigator.bluetooth) {
+  $("support").textContent = "Этот браузер не умеет Bluetooth. Откройте страницу в Chrome на Android.";
+  $("connect").disabled = true;
+}
+
+$("connect").onclick = async () => {
+  try {
+    dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [U.svc] }] });
+    dev.addEventListener("gattserverdisconnected", onLost);
+    await connect();
+  } catch (e) { if (e.name !== "NotFoundError") toast("Не удалось подключиться: " + e.message); }
+};
+
+async function connect() {
+  $("connect").textContent = "Подключаюсь…"; $("connect").disabled = true;
+  try {
+    const srv = await dev.gatt.connect();
+    const svc = await srv.getPrimaryService(U.svc);
+    for (const k of ["state", "cmd", "shot", "ota"]) ch[k] = await svc.getCharacteristic(U[k]);
+    ch.state.addEventListener("characteristicvaluechanged", e => onState(e.target.value));
+    await ch.state.startNotifications();
+    ch.shot.addEventListener("characteristicvaluechanged", e => onShotPart(e.target.value));
+    await ch.shot.startNotifications();
+    onState(await ch.state.readValue());
+    $("start").classList.add("hidden"); $("app").classList.remove("hidden");
+    $("dot").classList.add("on"); $("coins").classList.remove("hidden");
+    await probeChunk();
+    live();
+  } catch (e) {
+    toast("Не удалось подключиться: " + e.message);
+  } finally { $("connect").textContent = "Подключиться"; $("connect").disabled = false; }
+}
+
+function onLost() {
+  $("dot").classList.remove("on"); clearTimeout(liveTimer);
+  $("app").classList.add("hidden"); $("start").classList.remove("hidden");
+  $("connect").textContent = "Переподключиться";
+  $("connect").onclick = () => connect();
+  toast("Связь потеряна");
+}
+
+// ── состояние ──
+function onState(v) {
+  st = JSON.parse(new TextDecoder().decode(v));
+  const w = waiters; waiters = [];
+  w.forEach(fn => fn(st));
+  render();
+}
+
+function waitQ(q0, ms = 4000) {
+  return new Promise(res => {
+    const t = setTimeout(() => res(null), ms);
+    waiters.push(function chk(s) { if (s.q !== q0) { clearTimeout(t); res(s); } else waiters.push(chk); });
+  });
+}
+
+function render() {
+  $("coins").textContent = "🪙 " + st.c;
+  $("title").textContent = st.ph === 0 ? "Икринка" : "Аксолотль";
+  $("age").textContent = st.ph === 0 ? "" : `${STAGE[st.st]}, ${st.age < 24 ? Math.floor(st.age) + " ч" : Math.floor(st.age / 24) + " дн"}`
+    + (st.lo ? `, жабры ${3 - st.lo} из 3 (отрастают, если ухаживать)` : "");
+  $("stats").innerHTML = STATS.map(([k, n, c]) =>
+    `<div class="stat"><div class="lbl"><span>${n}</span><span>${st[k]}%</span></div>` +
+    `<div class="bar"><i class="${st[k] <= 30 ? "low" : ""}" style="width:${st[k]}%;background:var(${c})"></i></div></div>`).join("");
+  $("lightsBtn").innerHTML = st.li ? "<b>🌙</b>Ночь" : "<b>☀️</b>Утро";
+  renderShop();
+}
+
+// ── магазин ──
+function renderShop() {
+  const cnt = k => st.fi.filter(f => f === k).length;
+  $("shop").innerHTML = SHOP[tab].map(id => {
+    const n = +id.slice(1);
+    let img, name, price, edge, owned = false, extra = "";
+    if (id === "g") { img = SPR.capsule; name = "Случайная рыбка"; price = GACHA; edge = "--r3"; }
+    else if (id[0] === "f") {
+      const [nm, r] = FISH[n]; img = SPR.fish[n]; name = nm; price = DIRECT[r]; edge = "--r" + r;
+      const c = cnt(n); if (c) extra = `<span class="cnt">×${c}</span>`;
+    } else { const [nm, p] = DECOR[n]; img = SPR.decor[n]; name = nm; price = p; edge = "--edge"; owned = !!(st.de & (1 << n)); }
+    const can = st.c >= price && (id[0] === "d" || st.fi.length < MAX_FISH);
+    return `<div class="item${owned ? " owned" : ""}" style="border-color:var(${edge})">${extra}<img src="${img}" alt="">` +
+      `<div class="nm">${name}</div><div class="pr${owned || can ? "" : " no"}">${owned ? "✓ куплено" : "🪙 " + price}</div>` +
+      (owned ? "" : `<button data-buy="${id}"${can ? "" : " disabled"}>Купить</button>`) + `</div>`;
+  }).join("");
+  $("shopNote").textContent = tab === 2 ? "Украшения появляются в аквариуме сразу." :
+    `Соседей в аквариуме: ${st.fi.length} из ${MAX_FISH}. ` + (tab === 0 ? "Случайная рыбка: обычные 70%, необычные 22%, редкие 7%, легендарная 1%." : "Редкие рыбки чаще всего попадаются только так.");
+}
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  tab = +b.dataset.tab;
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  if (st) renderShop();
+});
+
+$("shop").onclick = e => { const b = e.target.closest("button[data-buy]"); if (b) send("buy:" + b.dataset.buy); };
+document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => send(b.dataset.cmd));
+
+async function send(cmd) {
+  if (busy || !st) return;
+  const q0 = st.q;
+  let s;
+  try { s = await op(async () => { const w = waitQ(q0); await ch.cmd.writeValueWithResponse(new TextEncoder().encode(cmd)); return w; }); }
+  catch (e) { return toast("Не отправилось: " + e.message); }
+  if (!s) return toast("Нет ответа от устройства");
+  if (s.r.startsWith("fish:")) return showReveal(+s.r.slice(5));
+  if (RES[s.r]) toast(RES[s.r]);
+  else if (cmd === "feed") toast("Корм в аквариуме");
+  else if (cmd === "water") toast("Вода чистая");
+  setTimeout(shot, 600);                               // показать реакцию
+}
+
+function showReveal(k) {
+  const [nm, r] = FISH[k];
+  $("revImg").src = SPR.fish[k]; $("revName").textContent = `${nm} · ${RARITY[r]}`;
+  $("revStars").innerHTML = `<img src="${SPR.star}">`.repeat(r + 1);
+  $("reveal").firstElementChild.style.borderColor = `var(--r${r})`;
+  $("reveal").classList.add("on");
+}
+$("reveal").onclick = () => $("reveal").classList.remove("on");
+
+// ── картинка с экрана: снимок кадра сжатыми кусками ──
+let shotDone = null;
+function shot() {
+  if (busy || !dev?.gatt.connected) return Promise.resolve();
+  return op(async () => {
+    shotParts = { total: -1, exp: 0, buf: [] , len: 0 };
+    const p = new Promise(res => { shotDone = res; setTimeout(res, 4000); });
+    await ch.shot.writeValueWithResponse(new Uint8Array([115]));
+    await p;
+  });
+}
+
+function onShotPart(v) {
+  const s = shotParts; if (!s) return;
+  const seq = v.getUint16(0, true);
+  if (seq !== s.exp) { shotParts = null; return shotDone?.(); }  // пакет потерялся — дождёмся следующего снимка
+  s.exp++;
+  if (seq === 0) s.total = v.getUint32(2, true);
+  else { const b = new Uint8Array(v.buffer, v.byteOffset + 2, v.byteLength - 2); s.buf.push(b.slice()); s.len += b.length; }
+  if (s.total >= 0 && s.len >= s.total) { draw(s); shotParts = null; shotDone?.(); }
+}
+
+function draw(s) {
+  const rle = new Uint8Array(s.len); let o = 0;
+  for (const b of s.buf) { rle.set(b, o); o += b.length; }
+  const cv = $("cv"), cx = cv.getContext("2d"), img = cx.createImageData(240, 160), d = img.data;
+  let p = 0;
+  for (let i = 0; i + 2 < rle.length; i += 3) {
+    const c = rle[i + 1] | rle[i + 2] << 8, r = (c >> 11) * 255 / 31, g = (c >> 5 & 63) * 255 / 63, b = (c & 31) * 255 / 31;
+    for (let n = rle[i]; n > 0 && p < d.length; n--) { d[p++] = r; d[p++] = g; d[p++] = b; d[p++] = 255; }
+  }
+  cx.putImageData(img, 0, 0);
+}
+
+async function live() {
+  clearTimeout(liveTimer);
+  if (!dev?.gatt.connected) return;
+  if (!document.hidden) await shot().catch(() => {});
+  liveTimer = setTimeout(live, 2500);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && dev?.gatt.connected) live(); });
+
+// Сколько байт за раз пролезает без подтверждения: пробуем 509, потом меньше
+async function probeChunk() {
+  for (const n of [509, 241, 17]) {
+    const q0 = st.q, ping = new Uint8Array(n).fill(32); ping.set(new TextEncoder().encode("ping"));
+    const ok = await op(async () => {
+      const w = waitQ(q0, 1500);
+      try { await ch.cmd.writeValueWithoutResponse(ping); } catch { return false; }
+      return (await w)?.r === "pong:" + n;
+    });
+    if (ok) { chunk = n; return; }
+  }
+  chunk = 17;
+}
+
+// ── обновление прошивки ──
+$("fw").onchange = () => { $("fwGo").disabled = !$("fw").files.length; };
+$("fwGo").onclick = () => update($("fw").files[0]).catch(e => fwEnd("Ошибка: " + e.message));
+
+const otaStatus = async () => new TextDecoder().decode(await ch.ota.readValue());
+function fwEnd(msg) { busy = false; $("fwMsg").textContent = msg; toast(msg); $("fwGo").disabled = false; $("fwBar").classList.add("hidden"); live(); }
+
+async function update(file) {
+  const fw = new Uint8Array(await file.arrayBuffer());
+  if (fw[0] !== 0xE9 || fw.length < 100000) return fwEnd("Это не файл прошивки (нужен firmware.bin).");
+  clearTimeout(liveTimer); await q.catch(() => {});
+  busy = true; $("fwGo").disabled = true;
+  const head = new Uint8Array(5); head[0] = 1; new DataView(head.buffer).setUint32(1, fw.length, true);
+  await ch.ota.writeValueWithResponse(head);
+  $("fwMsg").textContent = "Коснитесь экрана аксолотля, чтобы разрешить обновление…";
+  let s;
+  for (let i = 0; i < 70; i++) {
+    s = await otaStatus();
+    if (s !== "ask") break;
+    await new Promise(r => setTimeout(r, 500));
+  }
+  if (!s.startsWith("run")) { await ch.ota.writeValueWithResponse(new Uint8Array([4])).catch(() => {}); return fwEnd(s === "ask" ? "Не дождались касания." : "Устройство отказалось: " + s); }
+  $("fwBar").classList.remove("hidden");
+  const t0 = Date.now();
+  for (let off = 0, i = 0; off < fw.length; off += chunk, i++) {
+    const pk = new Uint8Array(Math.min(chunk, fw.length - off) + 1); pk[0] = 2; pk.set(fw.subarray(off, off + chunk), 1);
+    if (i % 16 === 15) await ch.ota.writeValueWithResponse(pk); else await ch.ota.writeValueWithoutResponse(pk);
+    if (i % 64 === 63) {                                // сверяемся: всё ли дошло
+      s = await otaStatus();
+      if (s !== "run:" + (off + pk.length - 1)) { await ch.ota.writeValueWithResponse(new Uint8Array([4])).catch(() => {}); return fwEnd("Связь сбоит, обновление отменено. Попробуйте ещё раз ближе к устройству. (" + s + ")"); }
+      $("fwBar").value = off * 100 / fw.length;
+      $("fwMsg").textContent = `Загружено ${Math.round(off / 1024)} из ${Math.round(fw.length / 1024)} КБ`;
+    }
+  }
+  await ch.ota.writeValueWithResponse(new Uint8Array([3]));
+  s = await otaStatus();
+  if (s !== "done") return fwEnd("Устройство не приняло прошивку: " + s + ". Осталась прежняя версия.");
+  $("fwBar").value = 100;
+  busy = false; $("fwGo").disabled = false; $("fwBar").classList.add("hidden");
+  $("fwMsg").textContent = "";
+  toast(`Готово за ${Math.round((Date.now() - t0) / 1000)} с. Аксолотль перезагружается: через полминуты подключитесь снова.`);
+}
+</script>
+</body>
+</html>
