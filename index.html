@@ -78,7 +78,7 @@
   <section id="start">
     <p class="note" id="support"></p>
     <button class="big" id="connect">Подключиться</button>
-    <p class="note">Телефон и аксолотль должны быть рядом, Bluetooth включён. В списке выберите <b>Axolotl</b>.</p>
+    <p class="note">Сначала коснитесь экрана аксолотля: во сне он выключает Bluetooth, чтобы беречь батарею. Телефон держите рядом, с включённым Bluetooth. В списке выберите <b>Axolotl</b>.</p>
   </section>
 
   <section id="app" class="hidden">
@@ -190,7 +190,7 @@ function onLost() {
   $("app").classList.add("hidden"); $("start").classList.remove("hidden");
   $("connect").textContent = "Переподключиться";
   $("connect").onclick = () => connect();
-  toast("Связь потеряна");
+  toast("Связь потеряна. Если аксолотль уснул, коснитесь его экрана");
 }
 
 // ── состояние ──
