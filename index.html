@@ -93,7 +93,7 @@
       <button data-cmd="lights" id="lightsBtn"><b>🌙</b>Свет</button>
     </div>
 
-    <p class="note" id="playNote">Мяч на самом аксолотле запускает игру: 20 секунд лопайте золотые пузыри, за каждый монетка (раз в полторы минуты).</p>
+    <p class="note" id="playNote">Мяч на самом аксолотле запускает игру: 20 секунд лопайте золотые пузыри, за каждый монетка. Монет с пузырей — до 36 в сутки, а настроение поднимается всегда.</p>
 
     <div class="tabs">
       <button data-tab="0" class="on">Рыбки</button>
@@ -113,6 +113,7 @@
       <button id="fwGo" disabled>Обновить</button>
       <progress id="fwBar" max="100" value="0" class="hidden"></progress>
       <p class="note" id="fwMsg"></p>
+      <p class="note" id="battery"></p>
     </details>
   </section>
 </main>
@@ -178,6 +179,7 @@ async function connect() {
     $("start").classList.add("hidden"); $("app").classList.remove("hidden");
     $("dot").classList.add("on"); $("coins").classList.remove("hidden");
     await op(() => ch.cmd.writeValueWithResponse(new TextEncoder().encode("time:" + Math.floor(Date.now() / 1000))));
+    await op(() => ch.cmd.writeValueWithResponse(new TextEncoder().encode("tz:" + -new Date().getTimezoneOffset())));
     await probeChunk();
     live();
   } catch (e) {
@@ -219,6 +221,9 @@ function render() {
   $("lightsBtn").innerHTML = st.li ? "<b>🌙</b>Ночь" : "<b>☀️</b>Утро";
   renderShop();
   renderMates();
+  const hm = m => m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`;
+  $("battery").textContent = `От батареи работает ${hm(st.ru ?? st.up ?? 0)}.` +
+    (st.rr === 1 && st.pr ? ` На прошлом заряде продержался ${hm(st.pr)}.` : "");
 }
 
 // ── соседи: можно выпустить (второе нажатие подтверждает) ──
